@@ -1,0 +1,21 @@
+# Which motor drives which joint, and whether each one is real or simulated.
+# This is the ONE place to change motor IDs or switch a motor on/off.
+#
+#   type:  odrive | cubemars | none     (none = no motor yet, always simulated)
+#   id:    ODrive CAN node_id, or CubeMars CAN id (decimal)
+#   mode:  real | mock                  (mock = simulated, nothing sent on CAN)
+#
+# You can also force motors to mock from the command line without editing this file:
+#   ./start_test.sh mock_joints:=elbow_joint,wrist_y_joint
+#
+# ASSUMED mapping - check against the real arm:
+#   ODrive 1 -> shoulder, ODrive 2 -> elbow, CubeMars 30/20/10 -> wrist pitch/yaw/roll.
+
+joints:
+  base_joint:        {type: none,     id: 0,  mode: mock}
+  shoulder_joint:    {type: odrive,   id: 1,  mode: real}
+  elbow_joint:       {type: odrive,   id: 2,  mode: real}
+  wrist_p_joint:     {type: cubemars, id: 30, mode: real, pole_pairs: 14, gear_ratio: 36, kt: 0.11}
+  wrist_y_joint:     {type: cubemars, id: 20, mode: mock, pole_pairs: 14, gear_ratio: 36, kt: 0.11}
+  wrist_r_joint:     {type: cubemars, id: 10, mode: mock, pole_pairs: 14, gear_ratio: 36, kt: 0.11}
+  lat_gripper_joint: {type: none,     id: 0,  mode: mock}

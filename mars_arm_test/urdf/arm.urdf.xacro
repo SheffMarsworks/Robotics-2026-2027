@@ -1,0 +1,279 @@
+<?xml version="1.0"?>
+<!--
+  MARS arm: 6-DOF arm + lateral gripper.
+
+  Naming (team convention):
+    Joints : base_joint, shoulder_joint, elbow_joint, wrist_p_joint, wrist_y_joint,
+             wrist_r_joint, lat_gripper_joint
+    Links  : base_link, link_1 ... link_7
+    Frames : world, base_link, tool0 (flange), tcp (tool centre point)
+    Units  : metres, radians, rad/s, N.m
+
+  Chain:
+    world -[world_joint]- base_link -[base_joint]- link_1 -[shoulder_joint]- link_2
+      -[elbow_joint]- link_3 -[wrist_p_joint]- link_4 -[wrist_y_joint]- link_5
+      -[wrist_r_joint]- link_6 -[tool0_joint]- tool0 -[lat_gripper_joint]- link_7
+                                                     -[tcp_joint]- tcp
+
+  Home pose = all joints at 0. In this file that is the arm pointing straight UP (+Z).
+  Change the joint origins/axes below so 0 matches the CAD home pose.
+
+  Everything marked TODO(CAD) is a placeholder to replace with measurements from CAD.
+  Motor IDs and real/mock choices live in config/hardware.yaml, not here.
+-->
+<robot name="mars_arm" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- ================= Arguments (set by the launch file) ================= -->
+  <xacro:arg name="hardware_config"   default="$(find mars_arm_test)/config/hardware.yaml"/>
+  <xacro:arg name="mock_joints"       default=""/>       <!-- e.g. elbow_joint,wrist_y_joint -->
+  <xacro:arg name="use_mock_odrive"   default="false"/>  <!-- force ALL ODrive joints to mock -->
+  <xacro:arg name="use_mock_cubemars" default="false"/>  <!-- force ALL CubeMars joints to mock -->
+  <xacro:arg name="can_interface"     default="can0"/>
+  <xacro:arg name="use_meshes"        default="false"/>  <!-- true = use CAD meshes in meshes/ -->
+
+  <xacro:property name="hw"            value="${xacro.load_yaml('$(arg hardware_config)')['joints']}"/>
+  <xacro:property name="forced_mock"   value="${'$(arg mock_joints)'.replace(' ', '').split(',')}"/>
+  <xacro:property name="mock_odrive"   value="${'$(arg use_mock_odrive)' == 'true'}"/>
+  <xacro:property name="mock_cubemars" value="${'$(arg use_mock_cubemars)' == 'true'}"/>
+  <xacro:property name="use_meshes"    value="${'$(arg use_meshes)' == 'true'}"/>
+  <xacro:property name="mesh_scale"    value="0.001 0.001 0.001"/>  <!-- CAD exported in mm -->
+
+  <!-- ================= Geometry: TODO(CAD) ================= -->
+  <!-- Distances between joint axes, metres. -->
+  <xacro:property name="base_height"     value="0.08"/>  <!-- base_link origin -> base_joint axis -->
+  <xacro:property name="shoulder_height" value="0.10"/>  <!-- base_joint -> shoulder axis -->
+  <xacro:property name="upper_arm_len"   value="0.30"/>  <!-- shoulder -> elbow -->
+  <xacro:property name="forearm_len"     value="0.25"/>  <!-- elbow -> wrist pitch -->
+  <xacro:property name="wrist_p_to_y"    value="0.06"/>  <!-- wrist pitch -> wrist yaw -->
+  <xacro:property name="wrist_y_to_r"    value="0.06"/>  <!-- wrist yaw -> wrist roll -->
+  <xacro:property name="flange_len"      value="0.04"/>  <!-- wrist roll -> tool0 (flange face) -->
+  <xacro:property name="tcp_len"         value="0.10"/>  <!-- tool0 -> tcp (gripper centre) -->
+
+  <!-- ================= Limits: TODO(CAD) ================= -->
+  <!-- Wide for desk testing with bare motors. Tighten to the real arm's range. -->
+  <!-- pi is built into xacro -->
+  <xacro:property name="base_lim"     value="${pi}"/>
+  <xacro:property name="odrive_lim"   value="${2*pi}"/>
+  <xacro:property name="odrive_vel"   value="5.0"/>
+  <xacro:property name="odrive_eff"   value="20.0"/>
+  <xacro:property name="cubemars_lim" value="${pi}"/>
+  <xacro:property name="cubemars_vel" value="2.0"/>
+  <xacro:property name="cubemars_eff" value="8.0"/>
+  <xacro:property name="gripper_open" value="0.04"/>   <!-- jaw travel, metres -->
+
+  <!-- ================= Materials ================= -->
+  <material name="grey">  <color rgba="0.55 0.55 0.58 1.0"/></material>
+  <material name="dark">  <color rgba="0.20 0.20 0.22 1.0"/></material>
+  <material name="orange"><color rgba="0.95 0.45 0.10 1.0"/></material>
+
+  <!-- ================= Visual helpers ================= -->
+  <!-- Placeholder cylinder running from z=0 to z=length in the link frame,
+       or the CAD mesh meshes/<link>.stl when use_meshes:=true. -->
+  <xacro:macro name="seg" params="link length radius material">
+    <link name="${link}">
+      <visual>
+        <xacro:if value="${use_meshes}">
+          <origin xyz="0 0 0" rpy="0 0 0"/>
+          <geometry><mesh filename="package://mars_arm_test/meshes/${link}.stl" scale="${mesh_scale}"/></geometry>
+        </xacro:if>
+        <xacro:unless value="${use_meshes}">
+          <origin xyz="0 0 ${length/2}" rpy="0 0 0"/>
+          <geometry><cylinder radius="${radius}" length="${length}"/></geometry>
+        </xacro:unless>
+        <material name="${material}"/>
+      </visual>
+      <collision>
+        <origin xyz="0 0 ${length/2}" rpy="0 0 0"/>
+        <geometry><cylinder radius="${radius}" length="${length}"/></geometry>
+      </collision>
+    </link>
+  </xacro:macro>
+
+  <!-- ================= Links ================= -->
+  <link name="world"/>
+
+  <link name="base_link">
+    <visual>
+      <xacro:if value="${use_meshes}">
+        <geometry><mesh filename="package://mars_arm_test/meshes/base_link.stl" scale="${mesh_scale}"/></geometry>
+      </xacro:if>
+      <xacro:unless value="${use_meshes}">
+        <origin xyz="0 0 ${base_height/2}" rpy="0 0 0"/>
+        <geometry><box size="0.20 0.20 ${base_height}"/></geometry>
+      </xacro:unless>
+      <material name="dark"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 ${base_height/2}" rpy="0 0 0"/>
+      <geometry><box size="0.20 0.20 ${base_height}"/></geometry>
+    </collision>
+  </link>
+
+  <xacro:seg link="link_1" length="${shoulder_height}" radius="0.06"  material="grey"/>
+  <xacro:seg link="link_2" length="${upper_arm_len}"   radius="0.035" material="orange"/>
+  <xacro:seg link="link_3" length="${forearm_len}"     radius="0.03"  material="orange"/>
+  <xacro:seg link="link_4" length="${wrist_p_to_y}"    radius="0.025" material="grey"/>
+  <xacro:seg link="link_5" length="${wrist_y_to_r}"    radius="0.025" material="grey"/>
+  <xacro:seg link="link_6" length="${flange_len}"      radius="0.025" material="dark"/>
+
+  <link name="tool0"/>
+
+  <!-- Gripper jaw (placeholder box). -->
+  <link name="link_7">
+    <visual>
+      <xacro:if value="${use_meshes}">
+        <geometry><mesh filename="package://mars_arm_test/meshes/link_7.stl" scale="${mesh_scale}"/></geometry>
+      </xacro:if>
+      <xacro:unless value="${use_meshes}">
+        <origin xyz="0 0 ${tcp_len/2}" rpy="0 0 0"/>
+        <geometry><box size="0.015 0.02 ${tcp_len}"/></geometry>
+      </xacro:unless>
+      <material name="dark"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 ${tcp_len/2}" rpy="0 0 0"/>
+      <geometry><box size="0.015 0.02 ${tcp_len}"/></geometry>
+    </collision>
+  </link>
+
+  <link name="tcp"/>
+
+  <!-- ================= Joints ================= -->
+  <joint name="world_joint" type="fixed">
+    <parent link="world"/>
+    <child  link="base_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+
+  <!-- Base yaw -->
+  <joint name="base_joint" type="revolute">
+    <parent link="base_link"/>
+    <child  link="link_1"/>
+    <origin xyz="0 0 ${base_height}" rpy="0 0 0"/>
+    <axis   xyz="0 0 1"/>
+    <limit lower="${-base_lim}" upper="${base_lim}" effort="${odrive_eff}" velocity="${odrive_vel}"/>
+  </joint>
+
+  <!-- Shoulder pitch -->
+  <joint name="shoulder_joint" type="revolute">
+    <parent link="link_1"/>
+    <child  link="link_2"/>
+    <origin xyz="0 0 ${shoulder_height}" rpy="0 0 0"/>
+    <axis   xyz="0 1 0"/>
+    <limit lower="${-odrive_lim}" upper="${odrive_lim}" effort="${odrive_eff}" velocity="${odrive_vel}"/>
+  </joint>
+
+  <!-- Elbow pitch -->
+  <joint name="elbow_joint" type="revolute">
+    <parent link="link_2"/>
+    <child  link="link_3"/>
+    <origin xyz="0 0 ${upper_arm_len}" rpy="0 0 0"/>
+    <axis   xyz="0 1 0"/>
+    <limit lower="${-odrive_lim}" upper="${odrive_lim}" effort="${odrive_eff}" velocity="${odrive_vel}"/>
+  </joint>
+
+  <!-- Wrist pitch -->
+  <joint name="wrist_p_joint" type="revolute">
+    <parent link="link_3"/>
+    <child  link="link_4"/>
+    <origin xyz="0 0 ${forearm_len}" rpy="0 0 0"/>
+    <axis   xyz="0 1 0"/>
+    <limit lower="${-cubemars_lim}" upper="${cubemars_lim}" effort="${cubemars_eff}" velocity="${cubemars_vel}"/>
+  </joint>
+
+  <!-- Wrist yaw TODO(CAD): axis assumed X (perpendicular to pitch, with the arm pointing up) -->
+  <joint name="wrist_y_joint" type="revolute">
+    <parent link="link_4"/>
+    <child  link="link_5"/>
+    <origin xyz="0 0 ${wrist_p_to_y}" rpy="0 0 0"/>
+    <axis   xyz="1 0 0"/>
+    <limit lower="${-cubemars_lim}" upper="${cubemars_lim}" effort="${cubemars_eff}" velocity="${cubemars_vel}"/>
+  </joint>
+
+  <!-- Wrist roll: about the tool axis -->
+  <joint name="wrist_r_joint" type="revolute">
+    <parent link="link_5"/>
+    <child  link="link_6"/>
+    <origin xyz="0 0 ${wrist_y_to_r}" rpy="0 0 0"/>
+    <axis   xyz="0 0 1"/>
+    <limit lower="${-cubemars_lim}" upper="${cubemars_lim}" effort="${cubemars_eff}" velocity="${cubemars_vel}"/>
+  </joint>
+
+  <!-- Flange: tool0 has Z pointing out of the tool face (ROS-Industrial convention) -->
+  <joint name="tool0_joint" type="fixed">
+    <parent link="link_6"/>
+    <child  link="tool0"/>
+    <origin xyz="0 0 ${flange_len}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- Lateral gripper jaw TODO(CAD): assumed to SLIDE sideways (prismatic, metres).
+       If the jaw pivots instead, change type to revolute and the limits to radians. -->
+  <joint name="lat_gripper_joint" type="prismatic">
+    <parent link="tool0"/>
+    <child  link="link_7"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis   xyz="0 1 0"/>
+    <limit lower="0.0" upper="${gripper_open}" effort="20.0" velocity="0.05"/>
+  </joint>
+
+  <!-- Tool centre point: between the gripper jaws -->
+  <joint name="tcp_joint" type="fixed">
+    <parent link="tool0"/>
+    <child  link="tcp"/>
+    <origin xyz="0 0 ${tcp_len}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- ================= ros2_control: one block per joint ================= -->
+  <!-- A joint is simulated if hardware.yaml says mode: mock or type: none, if it is listed
+       in mock_joints:=..., or if its motor type is forced to mock by use_mock_odrive/cubemars. -->
+  <xacro:macro name="joint_hw" params="joint">
+    <xacro:property name="m" value="${hw[joint]}"/>
+    <xacro:property name="is_mock" value="${m['mode'] != 'real' or m['type'] == 'none'
+                                            or joint in forced_mock
+                                            or (m['type'] == 'odrive' and mock_odrive)
+                                            or (m['type'] == 'cubemars' and mock_cubemars)}"/>
+    <ros2_control name="${joint}_hw" type="system">
+      <hardware>
+        <xacro:if value="${is_mock}">
+          <plugin>mock_components/GenericSystem</plugin>
+        </xacro:if>
+        <xacro:unless value="${is_mock}">
+          <xacro:if value="${m['type'] == 'odrive'}">
+            <plugin>odrive_ros2_control_plugin/ODriveHardwareInterface</plugin>
+            <param name="can">$(arg can_interface)</param>
+          </xacro:if>
+          <xacro:if value="${m['type'] == 'cubemars'}">
+            <plugin>cubemars_hardware/CubeMarsSystemHardware</plugin>
+            <param name="can_interface">$(arg can_interface)</param>
+          </xacro:if>
+        </xacro:unless>
+      </hardware>
+      <joint name="${joint}">
+        <xacro:unless value="${is_mock}">
+          <xacro:if value="${m['type'] == 'odrive'}">
+            <param name="node_id">${m['id']}</param>
+          </xacro:if>
+          <xacro:if value="${m['type'] == 'cubemars'}">
+            <param name="can_id">${m['id']}</param>
+            <param name="pole_pairs">${m['pole_pairs']}</param>
+            <param name="gear_ratio">${m['gear_ratio']}</param>
+            <param name="kt">${m['kt']}</param>
+          </xacro:if>
+        </xacro:unless>
+        <command_interface name="position"/>
+        <state_interface name="position"><param name="initial_value">0.0</param></state_interface>
+        <state_interface name="velocity"/>
+        <state_interface name="effort"/>
+      </joint>
+    </ros2_control>
+  </xacro:macro>
+
+  <xacro:joint_hw joint="base_joint"/>
+  <xacro:joint_hw joint="shoulder_joint"/>
+  <xacro:joint_hw joint="elbow_joint"/>
+  <xacro:joint_hw joint="wrist_p_joint"/>
+  <xacro:joint_hw joint="wrist_y_joint"/>
+  <xacro:joint_hw joint="wrist_r_joint"/>
+  <xacro:joint_hw joint="lat_gripper_joint"/>
+
+</robot>
