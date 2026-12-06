@@ -1,0 +1,70 @@
+# Homing for the MARS arm.
+#   ODrive joints   -> limit switch, using the ODrive's built-in HOMING (setup in README)
+#   CubeMars joints -> mechanical hardstop, done by this node with a current cap
+#
+# Write numbers for decimal parameters WITH a decimal point (1.0, not 1): ROS rejects an
+# int where a float is declared.
+arm_homing:
+  ros__parameters:
+    can_interface: can0
+
+    # Joints to home, in this order. Only list joints that are REAL in
+    # mars_arm_test/config/hardware.yaml (a mock joint has no motor and will fail).
+    # Wrist first, so the tool is tucked in before the big joints move.
+    # When wrist yaw/roll are real, use:
+    #   [wrist_r_joint, wrist_y_joint, wrist_p_joint, elbow_joint, shoulder_joint]
+    order: [wrist_p_joint, elbow_joint, shoulder_joint]
+
+    gate_controllers: [arm_controller]   # kept OFF until every joint in `order` is homed
+    manage_hardware_components: true      # set each joint's <joint>_hw inactive while homing it
+    home_on_start: false                  # leave false until homing is proven on the bench
+
+    # ---------------- ODrive joints (limit switch) ----------------
+    shoulder_joint:
+      type: odrive
+      node_id: 1
+      timeout: 30.0          # s. The stop if the switch is missed: travel to switch / homing_speed + margin
+      endstop_endpoint_id: -1  # SDO endpoint of axis0.min_endstop.state (flat_endpoints.json), -1 = off
+    elbow_joint:
+      type: odrive
+      node_id: 2
+      timeout: 30.0
+      endstop_endpoint_id: -1
+
+    # ---------------- CubeMars joints (hardstop) ----------------
+    # Positions/speeds in JOINT units (rad, rad/s). Currents in motor amps.
+    wrist_p_joint:
+      type: cubemars
+      can_id: 30
+      gear_ratio: 36.0
+      pole_pairs: 14
+      position_scale: 1.0    # feedback degrees per joint degree. 1.0 = output shaft. CHECK ON BENCH
+      direction: -1          # -1 or +1: which way the hardstop is
+      seek_speed: 0.2        # rad/s toward the stop
+      max_current: 1.0       # A. Hard cap on push into the stop. Start low, raise only if it stalls early
+      stall_speed: 0.03      # rad/s, below this while pushing at the cap = at the stop
+      stall_time: 0.25       # s
+      max_search: 3.5        # rad. No stop within this = fail
+      timeout: 30.0          # s, whole run
+      home_offset: 0.1       # rad from the stop to the joint zero (>= 0, away from the stop)
+      move_speed: 0.3        # rad/s for the move off the stop
+      move_max_current: 3.0  # A, above this while moving off = blocked = fail
+      brake_current: 1.0     # A, holds the joint while zeroing and after a fault
+    wrist_y_joint:
+      type: cubemars
+      can_id: 20
+      gear_ratio: 36.0
+      pole_pairs: 14
+      position_scale: 1.0
+      direction: -1
+      max_current: 1.0
+      home_offset: 0.1
+    wrist_r_joint:
+      type: cubemars
+      can_id: 10
+      gear_ratio: 36.0
+      pole_pairs: 14
+      position_scale: 1.0
+      direction: -1
+      max_current: 1.0
+      home_offset: 0.1
