@@ -1,0 +1,9 @@
+repositories:
+  third_party/ros_odrive:
+    type: git
+    url: https://github.com/odriverobotics/ros_odrive.git
+    version: 0a5322fb249e372ee156628ac7045eaf9e6f0190
+  third_party/cubemars_hardware:
+    type: git
+    url: https://github.com/OpenFieldAutomation-OFA/cubemars_hardware.git
+    version: 1827512f22e3842ff68100a8179d214b2986eecb
