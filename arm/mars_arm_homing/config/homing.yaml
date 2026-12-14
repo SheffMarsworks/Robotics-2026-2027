@@ -9,7 +9,7 @@ arm_homing:
     can_interface: can0
 
     # Joints to home, in this order. Only list joints that are REAL in
-    # mars_arm_test/config/hardware.yaml (a mock joint has no motor and will fail).
+    # mars_arm_bringup/config/hardware.yaml (a mock joint has no motor and will fail).
     # Wrist first, so the tool is tucked in before the big joints move.
     # When wrist yaw/roll are real, use:
     #   [wrist_r_joint, wrist_y_joint, wrist_p_joint, elbow_joint, shoulder_joint]

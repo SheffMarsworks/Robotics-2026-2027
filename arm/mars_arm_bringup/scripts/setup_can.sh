@@ -1,5 +1,5 @@
 #!/bin/bash
-# Bring a CAN interface up. Usage: ./can_up.sh [interface] [bitrate]
+# Bring a CAN interface up. Usage: ./setup_can.sh [interface] [bitrate]
 # Defaults: can0 at 1 Mbit/s
 IFACE="${1:-can0}"
 BITRATE="${2:-1000000}"

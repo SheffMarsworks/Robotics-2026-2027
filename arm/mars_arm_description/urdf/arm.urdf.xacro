@@ -28,7 +28,7 @@
 <robot name="mars_arm" xmlns:xacro="http://www.ros.org/wiki/xacro">
 
   <!-- ================= Arguments (set by the launch file) ================= -->
-  <xacro:arg name="hardware_config"   default="$(find mars_arm_test)/config/hardware.yaml"/>
+  <xacro:arg name="hardware_config"   default="$(find mars_arm_bringup)/config/hardware.yaml"/>
   <xacro:arg name="mock_joints"       default=""/>       <!-- e.g. elbow_joint,wrist_y_joint -->
   <xacro:arg name="use_mock_odrive"   default="false"/>  <!-- force ALL ODrive joints to mock -->
   <xacro:arg name="use_mock_cubemars" default="false"/>  <!-- force ALL CubeMars joints to mock -->
@@ -90,7 +90,7 @@
     <link name="${name}">
       <xacro:if value="${use_meshes}">
         <visual>
-          <geometry><mesh filename="package://mars_arm_test/meshes/${name}.stl" scale="${mesh_scale}"/></geometry>
+          <geometry><mesh filename="package://mars_arm_description/meshes/${name}.stl" scale="${mesh_scale}"/></geometry>
           <material name="${material}"/>
         </visual>
       </xacro:if>
@@ -120,7 +120,7 @@
   <link name="base_link">
     <xacro:if value="${use_meshes}">
       <visual>
-        <geometry><mesh filename="package://mars_arm_test/meshes/base_link.stl" scale="${mesh_scale}"/></geometry>
+        <geometry><mesh filename="package://mars_arm_description/meshes/base_link.stl" scale="${mesh_scale}"/></geometry>
         <material name="dark_grey"/>
       </visual>
     </xacro:if>
@@ -158,7 +158,7 @@
   <link name="link_6">
     <xacro:if value="${use_meshes}">
       <visual>
-        <geometry><mesh filename="package://mars_arm_test/meshes/link_6.stl" scale="${mesh_scale}"/></geometry>
+        <geometry><mesh filename="package://mars_arm_description/meshes/link_6.stl" scale="${mesh_scale}"/></geometry>
         <material name="green"/>
       </visual>
     </xacro:if>
@@ -196,7 +196,7 @@
   <link name="link_7">
     <xacro:if value="${use_meshes}">
       <visual>
-        <geometry><mesh filename="package://mars_arm_test/meshes/link_7.stl" scale="${mesh_scale}"/></geometry>
+        <geometry><mesh filename="package://mars_arm_description/meshes/link_7.stl" scale="${mesh_scale}"/></geometry>
         <material name="silver"/>
       </visual>
     </xacro:if>

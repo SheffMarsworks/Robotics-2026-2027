@@ -6,7 +6,7 @@
 #   mode:  real | mock                  (mock = simulated, nothing sent on CAN)
 #
 # You can also force motors to mock from the command line without editing this file:
-#   ./start_test.sh mock_joints:=elbow_joint,wrist_y_joint
+#   ./start_arm.sh mock_joints:=elbow_joint,wrist_y_joint
 #
 # ASSUMED mapping - check against the real arm:
 #   ODrive 1 -> shoulder, ODrive 2 -> elbow, CubeMars 30/20/10 -> wrist pitch/yaw/roll.

@@ -3,8 +3,8 @@
 Use this to check the URDF against the CAD model (lengths, axes, home pose).
 Runs fine on a laptop / WSL.
 
-  ros2 launch mars_arm_test view.launch.py
-  ros2 launch mars_arm_test view.launch.py use_meshes:=true    # show CAD meshes
+  ros2 launch mars_arm_bringup view.launch.py
+  ros2 launch mars_arm_bringup view.launch.py use_meshes:=true    # show CAD meshes
 """
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
@@ -16,7 +16,8 @@ from launch_ros.substitutions import FindPackageShare
 
 
 def generate_launch_description():
-    pkg = FindPackageShare("mars_arm_test")
+    pkg = FindPackageShare("mars_arm_bringup")
+    desc = FindPackageShare("mars_arm_description")
 
     args = [DeclareLaunchArgument("use_meshes", default_value="false")]
 
@@ -24,7 +25,7 @@ def generate_launch_description():
         "robot_description": ParameterValue(
             Command([
                 FindExecutable(name="xacro"), " ",
-                PathJoinSubstitution([pkg, "urdf", "arm.urdf.xacro"]),
+                PathJoinSubstitution([desc, "urdf", "arm.urdf.xacro"]),
                 " hardware_config:=", PathJoinSubstitution([pkg, "config", "hardware.yaml"]),
                 " use_meshes:=", LaunchConfiguration("use_meshes"),
             ]),

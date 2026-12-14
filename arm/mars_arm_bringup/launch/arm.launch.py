@@ -1,13 +1,13 @@
 """Bring up the whole arm under ONE controller manager.
 
 Which motors are real or simulated comes from config/hardware.yaml.
-Overrides from the command line (or via ./start_test.sh):
+Overrides from the command line (or via start_arm.sh):
 
-  ros2 launch mars_arm_test arm.launch.py                              # as hardware.yaml says
-  ros2 launch mars_arm_test arm.launch.py mock_joints:=elbow_joint     # force one joint to sim
-  ros2 launch mars_arm_test arm.launch.py mock_joints:=elbow_joint,wrist_p_joint
-  ros2 launch mars_arm_test arm.launch.py use_mock_odrive:=true use_mock_cubemars:=true  # no hardware
-  ros2 launch mars_arm_test arm.launch.py rviz:=true                   # also open RViz
+  ros2 launch mars_arm_bringup arm.launch.py                              # as hardware.yaml says
+  ros2 launch mars_arm_bringup arm.launch.py mock_joints:=elbow_joint     # force one joint to sim
+  ros2 launch mars_arm_bringup arm.launch.py mock_joints:=elbow_joint,wrist_p_joint
+  ros2 launch mars_arm_bringup arm.launch.py use_mock_odrive:=true use_mock_cubemars:=true  # no hardware
+  ros2 launch mars_arm_bringup arm.launch.py rviz:=true                   # also open RViz
 """
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, RegisterEventHandler
@@ -21,7 +21,8 @@ from launch_ros.substitutions import FindPackageShare
 
 
 def generate_launch_description():
-    pkg = FindPackageShare("mars_arm_test")
+    pkg = FindPackageShare("mars_arm_bringup")
+    desc = FindPackageShare("mars_arm_description")
 
     args = [
         DeclareLaunchArgument("hardware_config",
@@ -38,7 +39,7 @@ def generate_launch_description():
         "robot_description": ParameterValue(
             Command([
                 FindExecutable(name="xacro"), " ",
-                PathJoinSubstitution([pkg, "urdf", "arm.urdf.xacro"]),
+                PathJoinSubstitution([desc, "urdf", "arm.urdf.xacro"]),
                 " hardware_config:=", LaunchConfiguration("hardware_config"),
                 " mock_joints:=", LaunchConfiguration("mock_joints"),
                 " use_mock_odrive:=", LaunchConfiguration("use_mock_odrive"),

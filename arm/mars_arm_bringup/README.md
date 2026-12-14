@@ -1,7 +1,7 @@
-# mars_arm_test (v0.2)
+# mars_arm_bringup (v0.2)
 
-MARS arm bring-up: 6-DOF arm + lateral gripper, ODrive and CubeMars motors under one
-ros2_control controller manager.
+Starts the MARS arm: 6-DOF arm + lateral gripper, ODrive and CubeMars motors under one
+ros2_control controller manager. The model itself is in `mars_arm_description`.
 
 ## Names
 
@@ -23,22 +23,24 @@ Home pose = all joints 0 = arm pointing straight up (until the URDF is matched t
 | File | What it does |
 |---|---|
 | `config/hardware.yaml` | Motor type, ID and real/mock per joint. **Edit this to switch motors.** |
-| `urdf/arm.urdf.xacro` | Kinematics, limits, visuals, and one ros2_control block per joint |
+| `mars_arm_description/urdf/arm.urdf.xacro` | Kinematics, limits, visuals, and one ros2_control block per joint |
 | `config/controllers.yaml` | `arm_controller` (6 arm joints), `gripper_controller`, joint states |
 | `launch/arm.launch.py` | Controller manager + controllers (real or simulated motors) |
 | `launch/view.launch.py` | Model only, with sliders, in RViz. No hardware. For checking against CAD |
 | `rviz/view.rviz` | RViz layout (robot model + frames) |
-| `meshes/` | CAD STL files, one per link (see meshes/README.md) |
-| `mars_arm_test/move_arm.py` | Moves each arm joint in turn, then all back |
+| `scripts/start_arm.sh` | Brings up can0 (unless all motors are simulated) and launches `arm.launch.py` |
+| `scripts/setup_can.sh` | Brings a CAN interface up: `./setup_can.sh [interface] [bitrate]`, default can0 at 1 Mbit/s |
+| `mars_arm_description/meshes/` | CAD STL files, one per link (see the README there) |
+| `mars_arm_bringup/move_arm.py` | Moves each arm joint in turn, then all back |
 
 ## Commands
 
 ```bash
-./start_test.sh                                        # motors as hardware.yaml says
-./start_test.sh mock_joints:=elbow_joint,wrist_p_joint # force joints to sim (no spaces)
-./start_test.sh use_mock_odrive:=true use_mock_cubemars:=true   # all sim
-ros2 run mars_arm_test move_arm --ros-args -p scale:=0.5
-ros2 launch mars_arm_test view.launch.py               # check the model in RViz
+./scripts/start_arm.sh                                        # motors as hardware.yaml says
+./scripts/start_arm.sh mock_joints:=elbow_joint,wrist_p_joint # force joints to sim (no spaces)
+./scripts/start_arm.sh use_mock_odrive:=true use_mock_cubemars:=true   # all sim
+ros2 run mars_arm_bringup move_arm --ros-args -p scale:=0.5
+ros2 launch mars_arm_bringup view.launch.py               # check the model in RViz
 ```
 
 ## Later: MoveIt planning groups (go in the SRDF, made by the MoveIt Setup Assistant)

@@ -8,5 +8,5 @@ Each mesh must be exported in its link's own frame: the origin at that link's jo
 Z along the arm in the home pose (see urdf/arm.urdf.xacro). Export in millimetres
 (the URDF scales by 0.001), or change `mesh_scale` in the URDF.
 
-Then rebuild (`colcon build --symlink-install --packages-select mars_arm_test`) and run with
+Then rebuild (`colcon build --symlink-install --packages-select mars_arm_description`) and run with
 `use_meshes:=true`.

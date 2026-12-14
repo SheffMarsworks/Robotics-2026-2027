@@ -1,11 +1,12 @@
 <?xml version="1.0"?>
 <package format="3">
-  <name>mars_arm_test</name>
+  <name>mars_arm_bringup</name>
   <version>0.2.0</version>
-  <description>MARS arm bring-up: 6-DOF arm + gripper, ODrive + CubeMars under one controller manager</description>
+  <description>MARS arm bring-up (launch, config, scripts): 6-DOF arm + gripper, ODrive + CubeMars under one controller manager</description>
   <maintainer email="tjhansraj@gmail.com">mars</maintainer>
   <license>Apache-2.0</license>
 
+  <exec_depend>mars_arm_description</exec_depend>
   <exec_depend>rclpy</exec_depend>
   <exec_depend>control_msgs</exec_depend>
   <exec_depend>sensor_msgs</exec_depend>

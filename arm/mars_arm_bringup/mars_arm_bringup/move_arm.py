@@ -3,9 +3,9 @@
 
 Uses the FollowJointTrajectory action (same interface MoveIt uses).
 
-Run:  ros2 run mars_arm_test move_arm
-      ros2 run mars_arm_test move_arm --ros-args -p scale:=0.5    (smaller moves)
-      ros2 run mars_arm_test move_arm --ros-args -p step_time:=5.0 (slower moves)
+Run:  ros2 run mars_arm_bringup move_arm
+      ros2 run mars_arm_bringup move_arm --ros-args -p scale:=0.5    (smaller moves)
+      ros2 run mars_arm_bringup move_arm --ros-args -p step_time:=5.0 (slower moves)
 """
 import math
 

@@ -95,7 +95,7 @@ odrv.save_configuration()
 
 Check the switch with `odrv.axis0.min_endstop.state` (True = pressed) before homing.
 
-## Change needed in mars_arm_test
+## Change needed in mars_arm_bringup
 
 Start `arm_controller` inactive, so the arm refuses normal motion until homed.
 In `launch/arm.launch.py`:
@@ -113,11 +113,11 @@ arm = spawner("arm_controller", "--inactive")
 ```bash
 colcon build --packages-select mars_arm_homing && source install/setup.bash
 sudo apt install python3-can                      # or: pip install python-can
-ros2 launch mars_arm_test arm.launch.py           # terminal 1
+ros2 launch mars_arm_bringup arm.launch.py        # terminal 1
 ros2 launch mars_arm_homing homing.launch.py      # terminal 2
 ros2 service call /arm_homing/home_all std_srvs/srv/Trigger
 ros2 topic echo /arm_homing/status
-python3 -m pytest src/mars_arm_homing/test        # unit tests, no hardware
+python3 -m pytest src/Robotics-2026-2027/arm/mars_arm_homing/test        # unit tests, no hardware
 ```
 
 To home a single joint while testing, set `order` to just that joint.
