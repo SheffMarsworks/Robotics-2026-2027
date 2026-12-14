@@ -15,7 +15,11 @@
       -[wrist_r_joint]- link_6 -[tool0_joint]- tool0 -[lat_gripper_joint]- link_7
                                                      -[tcp_joint]- tcp
 
-  Home pose = all joints at 0. In this file that is the arm pointing straight UP (+Z).
+  Visuals: a coloured segment per link, with a dark motor "hub" at each joint whose
+  round face points along that joint's axis. The gripper is a palm with one fixed finger
+  (on link_6) and one sliding finger (link_7).
+
+  Home pose = all joints at 0 = arm pointing straight UP (+Z), gripper closed.
   Change the joint origins/axes below so 0 matches the CAD home pose.
 
   Everything marked TODO(CAD) is a placeholder to replace with measurements from CAD.
@@ -39,19 +43,25 @@
   <xacro:property name="mesh_scale"    value="0.001 0.001 0.001"/>  <!-- CAD exported in mm -->
 
   <!-- ================= Geometry: TODO(CAD) ================= -->
-  <!-- Distances between joint axes, metres. -->
-  <xacro:property name="base_height"     value="0.08"/>  <!-- base_link origin -> base_joint axis -->
-  <xacro:property name="shoulder_height" value="0.10"/>  <!-- base_joint -> shoulder axis -->
+  <!-- Distances between joint axes, metres. Shoulder sits 0.10 m above base_link. -->
+  <xacro:property name="base_height"     value="0.04"/>  <!-- base_link origin -> base_joint -->
+  <xacro:property name="shoulder_height" value="0.06"/>  <!-- base_joint -> shoulder axis -->
   <xacro:property name="upper_arm_len"   value="0.30"/>  <!-- shoulder -> elbow -->
   <xacro:property name="forearm_len"     value="0.25"/>  <!-- elbow -> wrist pitch -->
-  <xacro:property name="wrist_p_to_y"    value="0.06"/>  <!-- wrist pitch -> wrist yaw -->
-  <xacro:property name="wrist_y_to_r"    value="0.06"/>  <!-- wrist yaw -> wrist roll -->
+  <xacro:property name="wrist_p_to_y"    value="0.05"/>  <!-- wrist pitch -> wrist yaw -->
+  <xacro:property name="wrist_y_to_r"    value="0.04"/>  <!-- wrist yaw -> wrist roll -->
   <xacro:property name="flange_len"      value="0.04"/>  <!-- wrist roll -> tool0 (flange face) -->
-  <xacro:property name="tcp_len"         value="0.10"/>  <!-- tool0 -> tcp (gripper centre) -->
+
+  <!-- Gripper (relative to tool0) -->
+  <xacro:property name="palm_thick"   value="0.015"/>
+  <xacro:property name="finger_len"   value="0.05"/>
+  <xacro:property name="finger_w"     value="0.01"/>
+  <xacro:property name="finger_x"     value="0.025"/>  <!-- fixed finger centre, +X side -->
+  <xacro:property name="gripper_open" value="0.04"/>   <!-- sliding finger travel, metres -->
+  <xacro:property name="tcp_len"      value="${palm_thick + 0.7*finger_len}"/>  <!-- tool0 -> tcp -->
 
   <!-- ================= Limits: TODO(CAD) ================= -->
   <!-- Wide for desk testing with bare motors. Tighten to the real arm's range. -->
-  <!-- pi is built into xacro -->
   <xacro:property name="base_lim"     value="${pi}"/>
   <xacro:property name="odrive_lim"   value="${2*pi}"/>
   <xacro:property name="odrive_vel"   value="5.0"/>
@@ -59,32 +69,46 @@
   <xacro:property name="cubemars_lim" value="${pi}"/>
   <xacro:property name="cubemars_vel" value="2.0"/>
   <xacro:property name="cubemars_eff" value="8.0"/>
-  <xacro:property name="gripper_open" value="0.04"/>   <!-- jaw travel, metres -->
 
-  <!-- ================= Materials ================= -->
-  <material name="grey">  <color rgba="0.55 0.55 0.58 1.0"/></material>
-  <material name="dark">  <color rgba="0.20 0.20 0.22 1.0"/></material>
-  <material name="orange"><color rgba="0.95 0.45 0.10 1.0"/></material>
+  <!-- ================= Colours ================= -->
+  <material name="dark_grey"><color rgba="0.25 0.25 0.28 1.0"/></material>
+  <material name="orange">   <color rgba="0.95 0.50 0.10 1.0"/></material>
+  <material name="blue">     <color rgba="0.20 0.50 0.90 1.0"/></material>
+  <material name="green">    <color rgba="0.25 0.80 0.35 1.0"/></material>
+  <material name="silver">   <color rgba="0.75 0.75 0.78 1.0"/></material>
 
-  <!-- ================= Visual helpers ================= -->
-  <!-- Placeholder cylinder running from z=0 to z=length in the link frame,
-       or the CAD mesh meshes/<link>.stl when use_meshes:=true. -->
-  <xacro:macro name="seg" params="link length radius material">
-    <link name="${link}">
-      <visual>
-        <xacro:if value="${use_meshes}">
-          <origin xyz="0 0 0" rpy="0 0 0"/>
-          <geometry><mesh filename="package://mars_arm_test/meshes/${link}.stl" scale="${mesh_scale}"/></geometry>
-        </xacro:if>
-        <xacro:unless value="${use_meshes}">
+  <!-- Hub orientations: a cylinder's face points along its own Z, so rotate it onto the joint axis -->
+  <xacro:property name="hub_y" value="${pi/2} 0 0"/>   <!-- pitch joints (axis Y) -->
+  <xacro:property name="hub_x" value="0 ${pi/2} 0"/>   <!-- yaw joint   (axis X) -->
+  <xacro:property name="hub_z" value="0 0 0"/>         <!-- base / roll  (axis Z) -->
+
+  <!-- ================= Visual helper ================= -->
+  <!-- A link: a cylinder running up its +Z from z=0 to z=length, plus a motor hub at
+       the bottom (on the joint axis). With use_meshes:=true, meshes/<name>.stl instead.
+       hub_len 0 = use 1.6 x hub_radius. -->
+  <xacro:macro name="segment" params="name length radius material hub_radius hub_rpy hub_len:=0">
+    <link name="${name}">
+      <xacro:if value="${use_meshes}">
+        <visual>
+          <geometry><mesh filename="package://mars_arm_test/meshes/${name}.stl" scale="${mesh_scale}"/></geometry>
+          <material name="${material}"/>
+        </visual>
+      </xacro:if>
+      <xacro:unless value="${use_meshes}">
+        <visual>
           <origin xyz="0 0 ${length/2}" rpy="0 0 0"/>
-          <geometry><cylinder radius="${radius}" length="${length}"/></geometry>
-        </xacro:unless>
-        <material name="${material}"/>
-      </visual>
+          <geometry><cylinder length="${length}" radius="${radius}"/></geometry>
+          <material name="${material}"/>
+        </visual>
+        <visual>
+          <origin xyz="0 0 0" rpy="${hub_rpy}"/>
+          <geometry><cylinder length="${hub_len if hub_len > 0 else hub_radius*1.6}" radius="${hub_radius}"/></geometry>
+          <material name="dark_grey"/>
+        </visual>
+      </xacro:unless>
       <collision>
         <origin xyz="0 0 ${length/2}" rpy="0 0 0"/>
-        <geometry><cylinder radius="${radius}" length="${length}"/></geometry>
+        <geometry><cylinder length="${length}" radius="${radius}"/></geometry>
       </collision>
     </link>
   </xacro:macro>
@@ -92,47 +116,100 @@
   <!-- ================= Links ================= -->
   <link name="world"/>
 
+  <!-- Base: wide puck with a short pedestal up to the base joint -->
   <link name="base_link">
-    <visual>
-      <xacro:if value="${use_meshes}">
+    <xacro:if value="${use_meshes}">
+      <visual>
         <geometry><mesh filename="package://mars_arm_test/meshes/base_link.stl" scale="${mesh_scale}"/></geometry>
-      </xacro:if>
-      <xacro:unless value="${use_meshes}">
-        <origin xyz="0 0 ${base_height/2}" rpy="0 0 0"/>
-        <geometry><box size="0.20 0.20 ${base_height}"/></geometry>
-      </xacro:unless>
-      <material name="dark"/>
-    </visual>
+        <material name="dark_grey"/>
+      </visual>
+    </xacro:if>
+    <xacro:unless value="${use_meshes}">
+      <visual>
+        <origin xyz="0 0 0.01" rpy="0 0 0"/>
+        <geometry><cylinder length="0.02" radius="0.09"/></geometry>
+        <material name="dark_grey"/>
+      </visual>
+      <visual>
+        <origin xyz="0 0 ${0.02 + (base_height - 0.02)/2}" rpy="0 0 0"/>
+        <geometry><cylinder length="${base_height - 0.02}" radius="0.045"/></geometry>
+        <material name="silver"/>
+      </visual>
+    </xacro:unless>
     <collision>
       <origin xyz="0 0 ${base_height/2}" rpy="0 0 0"/>
-      <geometry><box size="0.20 0.20 ${base_height}"/></geometry>
+      <geometry><cylinder length="${base_height}" radius="0.09"/></geometry>
     </collision>
   </link>
 
-  <xacro:seg link="link_1" length="${shoulder_height}" radius="0.06"  material="grey"/>
-  <xacro:seg link="link_2" length="${upper_arm_len}"   radius="0.035" material="orange"/>
-  <xacro:seg link="link_3" length="${forearm_len}"     radius="0.03"  material="orange"/>
-  <xacro:seg link="link_4" length="${wrist_p_to_y}"    radius="0.025" material="grey"/>
-  <xacro:seg link="link_5" length="${wrist_y_to_r}"    radius="0.025" material="grey"/>
-  <xacro:seg link="link_6" length="${flange_len}"      radius="0.025" material="dark"/>
+  <!--               name     length             radius  colour    hub r  hub axis -->
+  <xacro:segment name="link_1" length="${shoulder_height}" radius="0.045" material="silver"
+                 hub_radius="0.055" hub_rpy="${hub_z}" hub_len="0.015"/>
+  <xacro:segment name="link_2" length="${upper_arm_len}"   radius="0.030" material="orange"
+                 hub_radius="0.045" hub_rpy="${hub_y}"/>
+  <xacro:segment name="link_3" length="${forearm_len}"     radius="0.025" material="blue"
+                 hub_radius="0.038" hub_rpy="${hub_y}"/>
+  <xacro:segment name="link_4" length="${wrist_p_to_y}"    radius="0.022" material="orange"
+                 hub_radius="0.030" hub_rpy="${hub_y}"/>
+  <xacro:segment name="link_5" length="${wrist_y_to_r}"    radius="0.022" material="blue"
+                 hub_radius="0.028" hub_rpy="${hub_x}"/>
+
+  <!-- link_6: wrist roll segment + gripper palm + fixed finger (all move with wrist roll) -->
+  <link name="link_6">
+    <xacro:if value="${use_meshes}">
+      <visual>
+        <geometry><mesh filename="package://mars_arm_test/meshes/link_6.stl" scale="${mesh_scale}"/></geometry>
+        <material name="green"/>
+      </visual>
+    </xacro:if>
+    <xacro:unless value="${use_meshes}">
+      <visual>
+        <origin xyz="0 0 ${flange_len/2}" rpy="0 0 0"/>
+        <geometry><cylinder length="${flange_len}" radius="0.020"/></geometry>
+        <material name="green"/>
+      </visual>
+      <visual>
+        <origin xyz="0 0 0" rpy="${hub_z}"/>
+        <geometry><cylinder length="${0.026*1.6}" radius="0.026"/></geometry>
+        <material name="dark_grey"/>
+      </visual>
+      <visual>
+        <origin xyz="0 0 ${flange_len + palm_thick/2}" rpy="0 0 0"/>
+        <geometry><box size="0.07 0.03 ${palm_thick}"/></geometry>
+        <material name="dark_grey"/>
+      </visual>
+      <visual>
+        <origin xyz="${finger_x} 0 ${flange_len + palm_thick + finger_len/2}" rpy="0 0 0"/>
+        <geometry><box size="${finger_w} 0.02 ${finger_len}"/></geometry>
+        <material name="silver"/>
+      </visual>
+    </xacro:unless>
+    <collision>
+      <origin xyz="0 0 ${(flange_len + palm_thick)/2}" rpy="0 0 0"/>
+      <geometry><box size="0.07 0.04 ${flange_len + palm_thick}"/></geometry>
+    </collision>
+  </link>
 
   <link name="tool0"/>
 
-  <!-- Gripper jaw (placeholder box). -->
+  <!-- link_7: the sliding finger -->
   <link name="link_7">
-    <visual>
-      <xacro:if value="${use_meshes}">
+    <xacro:if value="${use_meshes}">
+      <visual>
         <geometry><mesh filename="package://mars_arm_test/meshes/link_7.stl" scale="${mesh_scale}"/></geometry>
-      </xacro:if>
-      <xacro:unless value="${use_meshes}">
-        <origin xyz="0 0 ${tcp_len/2}" rpy="0 0 0"/>
-        <geometry><box size="0.015 0.02 ${tcp_len}"/></geometry>
-      </xacro:unless>
-      <material name="dark"/>
-    </visual>
+        <material name="silver"/>
+      </visual>
+    </xacro:if>
+    <xacro:unless value="${use_meshes}">
+      <visual>
+        <origin xyz="0 0 ${finger_len/2}" rpy="0 0 0"/>
+        <geometry><box size="${finger_w} 0.02 ${finger_len}"/></geometry>
+        <material name="silver"/>
+      </visual>
+    </xacro:unless>
     <collision>
-      <origin xyz="0 0 ${tcp_len/2}" rpy="0 0 0"/>
-      <geometry><box size="0.015 0.02 ${tcp_len}"/></geometry>
+      <origin xyz="0 0 ${finger_len/2}" rpy="0 0 0"/>
+      <geometry><box size="${finger_w} 0.02 ${finger_len}"/></geometry>
     </collision>
   </link>
 
@@ -206,17 +283,18 @@
     <origin xyz="0 0 ${flange_len}" rpy="0 0 0"/>
   </joint>
 
-  <!-- Lateral gripper jaw TODO(CAD): assumed to SLIDE sideways (prismatic, metres).
+  <!-- Lateral gripper TODO(CAD): sliding finger. 0 = closed (touching the fixed finger),
+       gripper_open = fully open. It slides along -X, away from the fixed finger.
        If the jaw pivots instead, change type to revolute and the limits to radians. -->
   <joint name="lat_gripper_joint" type="prismatic">
     <parent link="tool0"/>
     <child  link="link_7"/>
-    <origin xyz="0 0 0" rpy="0 0 0"/>
-    <axis   xyz="0 1 0"/>
+    <origin xyz="${finger_x - finger_w} 0 ${palm_thick}" rpy="0 0 0"/>
+    <axis   xyz="-1 0 0"/>
     <limit lower="0.0" upper="${gripper_open}" effort="20.0" velocity="0.05"/>
   </joint>
 
-  <!-- Tool centre point: between the gripper jaws -->
+  <!-- Tool centre point: between the fingers -->
   <joint name="tcp_joint" type="fixed">
     <parent link="tool0"/>
     <child  link="tcp"/>
